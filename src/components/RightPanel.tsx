@@ -1,163 +1,317 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
-import { Attachment, Conversation, Message, UserProfile } from '@/lib/types';
-import { Users, Image as ImageIcon, FileText, Star, LogOut, BellOff, Bell, Ban, X } from 'lucide-react';
+import React, { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { useChat } from "@/lib/chat";
+import { useTheme } from "@/lib/theme";
+import {
+  X,
+  ShieldAlert,
+  Ban,
+  Trash2,
+  FileText,
+  Copy,
+  Share2,
+  Check,
+  QrCode,
+} from "lucide-react";
 
-interface RightPanelProps {
-  conversation: Conversation;
-  currentUser: UserProfile;
-  onRefresh: () => void;
-  onClose?: () => void;
-}
+export default function RightPanel({
+  visible,
+  onClose,
+}: {
+  visible: boolean;
+  onClose: () => void;
+}) {
+  const {
+    activeConversation,
+    messages,
+    removeUserFromChat,
+    setUserRelation,
+  } = useChat();
+  const { palette: p } = useTheme();
 
-export function RightPanel({ conversation, currentUser, onRefresh, onClose }: RightPanelProps) {
-  const [media, setMedia] = useState<Attachment[]>([]);
-  const [files, setFiles] = useState<Attachment[]>([]);
-  const [starred, setStarred] = useState<Message[]>([]);
-  const [isBlocked, setIsBlocked] = useState(false);
+  const [busyAction, setBusyAction] = useState(false);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
 
-  const myMember = conversation.members?.find((m) => m.user_id === currentUser.id);
-  const otherUser =
-    conversation.type === 'direct'
-      ? conversation.members?.find((m) => m.user_id !== currentUser.id)?.users
-      : null;
+  if (!visible || !activeConversation) return null;
 
-  useEffect(() => {
-    const loadExtras = async () => {
-      const { data: msgs } = await supabase
-        .from('messages')
-        .select('*, attachments(*)')
-        .eq('conversation_id', conversation.id)
-        .order('created_at', { ascending: false });
+  const peer = activeConversation.peer;
+  const rel = activeConversation.relationMode || null;
+  const title = activeConversation.name || peer?.display_name || "Conversation";
 
-      if (msgs) {
-        const typedMsgs = msgs as Message[];
-        setStarred(typedMsgs.filter((m) => m.is_starred));
-        const allAttachments = typedMsgs.flatMap((m) => m.attachments || []);
-        setMedia(allAttachments.filter((a) => a.file_type.startsWith('image/') || a.file_type.startsWith('video/')));
-        setFiles(allAttachments.filter((a) => !a.file_type.startsWith('image/') && !a.file_type.startsWith('video/')));
-      }
+  const sharedMedia = messages.filter(
+    (m) => (m.message_type === "image" || m.message_type === "file") && m.attachment_url
+  );
 
-      if (otherUser) {
-        const { data: blockRow } = await supabase
-          .from('user_blocks')
-          .select('id')
-          .eq('blocker_id', currentUser.id)
-          .eq('blocked_id', otherUser.id)
-          .maybeSingle();
-        setIsBlocked(!!blockRow);
-      }
-    };
-    loadExtras();
-  }, [conversation.id, currentUser.id, otherUser]);
-
-  const toggleMute = async () => {
-    if (!myMember) return;
-    await supabase
-      .from('conversation_members')
-      .update({ is_muted: !myMember.is_muted })
-      .eq('id', myMember.id);
-    onRefresh();
+  const handleCopyPeerId = () => {
+    if (!peer?.unique_id) return;
+    navigator.clipboard.writeText(peer.unique_id);
+    setCopiedId(true);
+    setTimeout(() => setCopiedId(false), 1800);
   };
 
-  const toggleBlock = async () => {
-    if (!otherUser) return;
-    if (isBlocked) {
-      await supabase
-        .from('user_blocks')
-        .delete()
-        .eq('blocker_id', currentUser.id)
-        .eq('blocked_id', otherUser.id);
-      setIsBlocked(false);
+  const handleSharePeerId = async () => {
+    if (!peer) return;
+    const shareText = `Connect with ${peer.display_name} (@${peer.username}) on CONNECTA — ID: ${peer.unique_id}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${peer.display_name} · CONNECTA ID`,
+          text: shareText,
+        });
+        return;
+      } catch {
+        // user cancelled or share unsupported; fall back to clipboard
+      }
+    }
+    navigator.clipboard.writeText(shareText);
+    setStatusNote(`Copied share details for ${peer.unique_id}`);
+  };
+
+  const handleRemoveChat = async () => {
+    setBusyAction(true);
+    setStatusNote(null);
+    const res = await removeUserFromChat(activeConversation.id);
+    setBusyAction(false);
+    if (res.error) {
+      setStatusNote(res.error);
     } else {
-      await supabase.from('user_blocks').insert({
-        blocker_id: currentUser.id,
-        blocked_id: otherUser.id,
-      });
-      setIsBlocked(true);
+      onClose();
     }
   };
 
-  const leaveGroup = async () => {
-    if (!myMember) return;
-    await supabase.from('conversation_members').delete().eq('id', myMember.id);
-    onRefresh();
+  const handleToggleRestrict = async () => {
+    if (!peer) return;
+    setBusyAction(true);
+    setStatusNote(null);
+    const nextMode = rel === "restricted" ? null : "restricted";
+    const res = await setUserRelation(peer.id, nextMode);
+    setBusyAction(false);
+    setStatusNote(
+      res.error
+        ? res.error
+        : nextMode === "restricted"
+          ? `${peer.display_name} is now restricted.`
+          : `${peer.display_name} restriction removed.`
+    );
+  };
+
+  const handleToggleBlock = async () => {
+    if (!peer) return;
+    setBusyAction(true);
+    setStatusNote(null);
+    const nextMode = rel === "blocked" ? null : "blocked";
+    const res = await setUserRelation(peer.id, nextMode);
+    setBusyAction(false);
+    setStatusNote(
+      res.error
+        ? res.error
+        : nextMode === "blocked"
+          ? `${peer.display_name} is now blocked.`
+          : `${peer.display_name} unblocked.`
+    );
   };
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-40 md:static w-80 bg-[var(--bg-sidebar)] border-l border-[var(--border-color)] overflow-y-auto p-5 space-y-6 shrink-0 shadow-2xl md:shadow-none">
-      {onClose && (
-        <div className="flex justify-end md:hidden">
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-[var(--bg-main)] cursor-pointer">
-            <X size={18} />
+    <div
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full max-w-md max-h-[88vh] overflow-y-auto rounded-3xl border ${p.border} ${p.cardElevated} p-5 space-y-5`}
+      >
+        {/* Modal Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold tracking-tight">User &amp; Chat Info</h3>
+            <p className={`text-[11px] ${p.muted}`}>Details, QR pass, controls &amp; shared media</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`p-2 rounded-xl border ${p.border} ${p.hover} transition cursor-pointer`}
+            aria-label="Close User Info"
+          >
+            <X size={15} />
           </button>
         </div>
-      )}
 
-      <div className="flex flex-col items-center text-center">
-        {otherUser?.avatar_url && conversation.type === 'direct' ? (
-          <img src={otherUser.avatar_url} alt={otherUser.display_name} className="w-16 h-16 rounded-full object-cover" />
-        ) : (
-          <div className="w-16 h-16 rounded-full bg-[var(--accent)]/20 text-[var(--accent)] text-xl font-bold flex items-center justify-center uppercase">
-            {(conversation.type === 'group' ? conversation.name?.[0] : otherUser?.display_name?.[0]) || 'C'}
-          </div>
-        )}
-        <h3 className="font-semibold text-base mt-3">
-          {conversation.type === 'group' ? conversation.name : otherUser?.display_name}
-        </h3>
-        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-          {conversation.type === 'group'
-            ? conversation.description || `${conversation.members?.length || 0} members`
-            : `@${otherUser?.username} • ${otherUser?.about || ''}`}
-        </p>
+        {/* Profile Identity Card */}
+        <div className={`rounded-2xl border ${p.border} ${p.card} p-4 text-center`}>
+          {peer?.avatar_url ? (
+            <img
+              src={peer.avatar_url}
+              alt={title}
+              className="mx-auto h-16 w-16 rounded-2xl object-cover border border-black/10 shadow-sm bg-white"
+            />
+          ) : (
+            <div
+              className="mx-auto h-16 w-16 rounded-2xl flex items-center justify-center text-base font-bold text-white shadow-sm"
+              style={{ backgroundColor: peer?.avatar_color || "#2563eb" }}
+            >
+              {title.slice(0, 2).toUpperCase()}
+            </div>
+          )}
 
-        <div className="mt-3 flex gap-2">
+          <h4 className="mt-3 text-sm font-bold tracking-tight">{title}</h4>
+
+          {peer && (
+            <>
+              <div className={`mt-3 space-y-2 text-left rounded-xl border ${p.border} ${p.subPanel} p-3 text-xs`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={p.muted}>Username</span>
+                  <span className="font-semibold truncate">@{peer.username}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={p.muted}>CONNECTA ID</span>
+                  <span className="font-mono font-bold truncate">{peer.unique_id}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={p.muted}>Status</span>
+                  <span className="truncate">{peer.status || "online"}</span>
+                </div>
+              </div>
+
+              {/* Scannable QR Pass & Share ID */}
+              <div className={`mt-3 rounded-2xl border ${p.border} ${p.subPanel} p-4 flex flex-col items-center space-y-3`}>
+                <div className={`inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider ${p.muted}`}>
+                  <QrCode size={12} />
+                  <span>Scan to Connect</span>
+                </div>
+
+                <div className="rounded-2xl bg-white p-3 border border-zinc-200 shadow-xs">
+                  <QRCodeSVG
+                    value={`connecta://${peer.unique_id}`}
+                    size={136}
+                    level="M"
+                    bgColor="#ffffff"
+                    fgColor="#09090b"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 w-full">
+                  <button
+                    type="button"
+                    onClick={handleCopyPeerId}
+                    className={`rounded-xl border ${p.border} ${p.card} ${p.hover} py-2 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer`}
+                  >
+                    {copiedId ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+                    <span>{copiedId ? "Copied" : "Copy ID"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSharePeerId}
+                    className={`rounded-xl ${p.accent} ${p.accentHover} py-2 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer`}
+                  >
+                    <Share2 size={13} />
+                    <span>Share ID</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {rel && (
+            <span className="mt-3 inline-block rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30 px-2.5 py-0.5 text-[10px] font-semibold uppercase">
+              {rel}
+            </span>
+          )}
+        </div>
+
+        {/* Chat Controls */}
+        <div className={`rounded-2xl border ${p.border} ${p.card} p-4 space-y-2.5`}>
+          <h4 className={`text-[11px] font-semibold uppercase tracking-wider ${p.muted}`}>
+            Chat Controls
+          </h4>
+
+          {peer && (
+            <>
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={handleToggleRestrict}
+                className={`w-full rounded-xl border ${p.border} ${p.hover} py-2.5 px-3.5 text-xs font-medium flex items-center justify-between transition cursor-pointer`}
+              >
+                <span>{rel === "restricted" ? "Unrestrict User" : "Restrict User"}</span>
+                <ShieldAlert size={14} className={p.muted} />
+              </button>
+
+              <button
+                type="button"
+                disabled={busyAction}
+                onClick={handleToggleBlock}
+                className="w-full rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 py-2.5 px-3.5 text-xs font-semibold flex items-center justify-between transition cursor-pointer"
+              >
+                <span>{rel === "blocked" ? "Unblock User" : "Block User"}</span>
+                <Ban size={14} />
+              </button>
+            </>
+          )}
+
           <button
-            onClick={toggleMute}
-            className="px-3 py-1.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border-color)] text-xs flex items-center gap-1.5 cursor-pointer"
+            type="button"
+            disabled={busyAction}
+            onClick={handleRemoveChat}
+            className="w-full rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 py-2.5 px-3.5 text-xs font-semibold flex items-center justify-between transition cursor-pointer"
           >
-            {myMember?.is_muted ? <Bell size={14} /> : <BellOff size={14} />}
-            {myMember?.is_muted ? 'Unmute' : 'Mute'}
+            <span>{activeConversation.type === "group" ? "Leave Group" : "Remove from Chat"}</span>
+            <Trash2 size={14} />
           </button>
 
-          {conversation.type === 'direct' && otherUser && (
-            <button
-              onClick={toggleBlock}
-              className={`px-3 py-1.5 rounded-xl border text-xs flex items-center gap-1.5 cursor-pointer ${
-                isBlocked
-                  ? 'bg-red-500 text-white border-red-500'
-                  : 'bg-[var(--bg-main)] border-[var(--border-color)] text-red-400'
-              }`}
-            >
-              <Ban size={14} />
-              {isBlocked ? 'Unblock' : 'Block'}
-            </button>
+          {statusNote && (
+            <p className={`pt-1 text-xs font-medium ${p.muted}`}>{statusNote}</p>
+          )}
+        </div>
+
+        {/* Group Members */}
+        {activeConversation.type === "group" && (
+          <div className={`rounded-2xl border ${p.border} ${p.card} p-4 space-y-2`}>
+            <h4 className={`text-[11px] font-semibold uppercase tracking-wider ${p.muted}`}>
+              Members ({activeConversation.members.length})
+            </h4>
+            <div className="space-y-1.5">
+              {activeConversation.members.map((m) => (
+                <div
+                  key={m.id}
+                  className={`rounded-xl border ${p.border} ${p.subPanel} px-3 py-2 text-xs flex items-center justify-between`}
+                >
+                  <span className="truncate font-medium">{m.display_name}</span>
+                  <span className={`font-mono text-[10px] ${p.muted}`}>{m.unique_id}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Shared Media */}
+        <div className={`rounded-2xl border ${p.border} ${p.card} p-4 space-y-2`}>
+          <h4 className={`text-[11px] font-semibold uppercase tracking-wider ${p.muted}`}>
+            Shared Media ({sharedMedia.length})
+          </h4>
+          {sharedMedia.length === 0 ? (
+            <p className={`text-xs ${p.muted}`}>No shared files yet.</p>
+          ) : (
+            <div className="space-y-1.5">
+              {sharedMedia.map((item) => (
+                <a
+                  key={item.id}
+                  href={item.attachment_url!}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`flex items-center gap-2 rounded-xl border ${p.border} ${p.subPanel} ${p.hover} px-3 py-2 text-xs transition`}
+                >
+                  <FileText size={13} className="shrink-0" />
+                  <span className="truncate">{item.attachment_name || "Attachment"}</span>
+                </a>
+              ))}
+            </div>
           )}
         </div>
       </div>
-
-      {conversation.type === 'group' && (
-        <div>
-          <h4 className="text-xs font-semibold uppercase text-[var(--text-secondary)] flex items-center gap-1.5 mb-2">
-            <Users size={14} /> Members ({conversation.members?.length || 0})
-          </h4>
-          <div className="space-y-2">
-            {conversation.members?.map((m) => (
-              <div key={m.id} className="flex items-center justify-between text-xs">
-                <span>{m.users?.display_name}</span>
-                <span className="px-2 py-0.5 rounded-md bg-[var(--bg-main)] text-[10px] text-[var(--text-secondary)]">
-                  {m.role}
-                </span>
-              </div>
-            ))}
-          </div>
-          <button
-            onClick={leaveGroup}
-            className="mt-3 w-full py-2 rounded-xl bg-red-500/10 text-red-400 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <LogOut size={14} /> Leave Group
-          </button>
-        </div>
-      )}
+    </div>
+  );
+}
