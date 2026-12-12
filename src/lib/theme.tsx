@@ -1,160 +1,198 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 
-export type ThemeMode = "auto" | "minimal" | "night" | "midnight" | "emerald";
-export type ResolvedTheme = "minimal" | "night" | "midnight" | "emerald";
+export type ThemeId = "white-grey" | "night-obsidian" | "midnight-slate" | "forest-sage";
+export type ThemeMode = "auto" | "manual";
 
 export interface ThemePalette {
-  id: ResolvedTheme;
-  label: string;
+  id: ThemeId;
+  name: string;
+  isDark: boolean;
   bg: string;
-  panel: string;
-  subPanel: string;
+  sidebar: string;
   card: string;
+  cardElevated: string;
   border: string;
   text: string;
-  muted: string;
-  hover: string;
-  inputBg: string;
-  inputText: string;
+  textMuted: string;
   accent: string;
-  accentHover: string;
+  accentText: string;
   accentSoft: string;
-  bubbleSelf: string;
-  bubblePeer: string;
+  bubbleOwn: string;
+  bubbleOwnText: string;
+  bubbleOther: string;
+  bubbleOtherText: string;
+  inputBg: string;
+  hoverBg: string;
+  activeBg: string;
+  ambientGlow: string;
 }
 
-export const PALETTES: Record<ResolvedTheme, ThemePalette> = {
-  minimal: {
-    id: "minimal",
-    label: "Minimal White & Grey",
-    bg: "bg-[#f5f6f8]",
-    panel: "bg-white",
-    subPanel: "bg-[#fafafa]",
-    card: "bg-white",
-    border: "border-zinc-200",
-    text: "text-zinc-900",
-    muted: "text-zinc-500",
-    hover: "hover:bg-zinc-100",
-    inputBg: "bg-zinc-100",
-    inputText: "text-zinc-900",
-    accent: "bg-zinc-900 text-white",
-    accentHover: "hover:bg-zinc-800",
-    accentSoft: "bg-zinc-100 text-zinc-900",
-    bubbleSelf: "bg-zinc-900 text-white",
-    bubblePeer: "bg-zinc-100 text-zinc-900 border border-zinc-200/80",
+export const THEMES: Record<ThemeId, ThemePalette> = {
+  "white-grey": {
+    id: "white-grey",
+    name: "White & Grey",
+    isDark: false,
+    bg: "bg-[#F3F4F6]",
+    sidebar: "bg-[#FFFFFF]/90 backdrop-blur-xl",
+    card: "bg-[#FFFFFF]",
+    cardElevated: "bg-[#FFFFFF] shadow-[0_8px_30px_rgb(0,0,0,0.06)]",
+    border: "border-[#E5E7EB]",
+    text: "text-[#111827]",
+    textMuted: "text-[#6B7280]",
+    accent: "bg-[#111827]",
+    accentText: "text-[#FFFFFF]",
+    accentSoft: "bg-[#F3F4F6]",
+    bubbleOwn: "bg-[#111827]",
+    bubbleOwnText: "text-[#FFFFFF]",
+    bubbleOther: "bg-[#FFFFFF] border border-[#E5E7EB]",
+    bubbleOtherText: "text-[#111827]",
+    inputBg: "bg-[#F3F4F6]",
+    hoverBg: "hover:bg-[#F3F4F6]",
+    activeBg: "bg-[#E5E7EB]/70",
+    ambientGlow:
+      "radial-gradient(circle at 18% 15%, rgba(209, 213, 219, 0.45), transparent 55%), radial-gradient(circle at 82% 85%, rgba(229, 231, 235, 0.55), transparent 55%)",
   },
-  night: {
-    id: "night",
-    label: "Night Obsidian",
-    bg: "bg-[#09090b]",
-    panel: "bg-[#111114]",
-    subPanel: "bg-[#141418]",
-    card: "bg-[#18181b]",
-    border: "border-zinc-800",
-    text: "text-zinc-100",
-    muted: "text-zinc-400",
-    hover: "hover:bg-zinc-800/70",
-    inputBg: "bg-zinc-900",
-    inputText: "text-zinc-100",
-    accent: "bg-zinc-100 text-zinc-900",
-    accentHover: "hover:bg-white",
-    accentSoft: "bg-zinc-800 text-zinc-100",
-    bubbleSelf: "bg-zinc-100 text-zinc-900",
-    bubblePeer: "bg-zinc-800/90 text-zinc-100 border border-zinc-700/70",
+  "night-obsidian": {
+    id: "night-obsidian",
+    name: "Night Obsidian",
+    isDark: true,
+    bg: "bg-[#0B0C0E]",
+    sidebar: "bg-[#121418]/90 backdrop-blur-xl",
+    card: "bg-[#15181E]",
+    cardElevated: "bg-[#191D24] shadow-[0_12px_36px_rgb(0,0,0,0.45)]",
+    border: "border-[#252A34]",
+    text: "text-[#F3F4F6]",
+    textMuted: "text-[#9CA3AF]",
+    accent: "bg-[#F3F4F6]",
+    accentText: "text-[#0B0C0E]",
+    accentSoft: "bg-[#1F242D]",
+    bubbleOwn: "bg-[#F3F4F6]",
+    bubbleOwnText: "text-[#0B0C0E]",
+    bubbleOther: "bg-[#191D24] border border-[#252A34]",
+    bubbleOtherText: "text-[#F3F4F6]",
+    inputBg: "bg-[#1A1E26]",
+    hoverBg: "hover:bg-[#1E232C]",
+    activeBg: "bg-[#252B36]",
+    ambientGlow:
+      "radial-gradient(circle at 20% 15%, rgba(55, 65, 81, 0.22), transparent 55%), radial-gradient(circle at 80% 85%, rgba(31, 41, 55, 0.28), transparent 55%)",
   },
-  midnight: {
-    id: "midnight",
-    label: "Midnight Slate",
-    bg: "bg-[#060b14]",
-    panel: "bg-[#0b1322]",
-    subPanel: "bg-[#0e182b]",
-    card: "bg-[#111d33]",
-    border: "border-slate-800",
-    text: "text-slate-100",
-    muted: "text-slate-400",
-    hover: "hover:bg-slate-800/70",
-    inputBg: "bg-slate-900",
-    inputText: "text-slate-100",
-    accent: "bg-sky-600 text-white",
-    accentHover: "hover:bg-sky-500",
-    accentSoft: "bg-sky-950 text-sky-200",
-    bubbleSelf: "bg-sky-600 text-white",
-    bubblePeer: "bg-slate-800 text-slate-100",
+  "midnight-slate": {
+    id: "midnight-slate",
+    name: "Midnight Slate",
+    isDark: true,
+    bg: "bg-[#0F172A]",
+    sidebar: "bg-[#1E293B]/90 backdrop-blur-xl",
+    card: "bg-[#1E293B]",
+    cardElevated: "bg-[#243247] shadow-[0_12px_36px_rgb(2,6,23,0.5)]",
+    border: "border-[#334155]",
+    text: "text-[#F8FAFC]",
+    textMuted: "text-[#94A3B8]",
+    accent: "bg-[#E2E8F0]",
+    accentText: "text-[#0F172A]",
+    accentSoft: "bg-[#293548]",
+    bubbleOwn: "bg-[#E2E8F0]",
+    bubbleOwnText: "text-[#0F172A]",
+    bubbleOther: "bg-[#1E293B] border border-[#334155]",
+    bubbleOtherText: "text-[#F8FAFC]",
+    inputBg: "bg-[#263349]",
+    hoverBg: "hover:bg-[#29374F]",
+    activeBg: "bg-[#334155]/80",
+    ambientGlow:
+      "radial-gradient(circle at 18% 18%, rgba(71, 85, 105, 0.25), transparent 55%), radial-gradient(circle at 82% 82%, rgba(30, 41, 59, 0.35), transparent 55%)",
   },
-  emerald: {
-    id: "emerald",
-    label: "Forest Sage",
-    bg: "bg-[#07110e]",
-    panel: "bg-[#0c1a16]",
-    subPanel: "bg-[#0f211c]",
-    card: "bg-[#122822]",
-    border: "border-emerald-900/70",
-    text: "text-emerald-50",
-    muted: "text-emerald-300/65",
-    hover: "hover:bg-emerald-900/50",
-    inputBg: "bg-emerald-950",
-    inputText: "text-emerald-50",
-    accent: "bg-emerald-600 text-white",
-    accentHover: "hover:bg-emerald-500",
-    accentSoft: "bg-emerald-950 text-emerald-200",
-    bubbleSelf: "bg-emerald-600 text-white",
-    bubblePeer: "bg-emerald-950/90 text-emerald-50",
+  "forest-sage": {
+    id: "forest-sage",
+    name: "Forest Sage",
+    isDark: false,
+    bg: "bg-[#EFF3F0]",
+    sidebar: "bg-[#F8FAF8]/90 backdrop-blur-xl",
+    card: "bg-[#FFFFFF]",
+    cardElevated: "bg-[#FFFFFF] shadow-[0_8px_30px_rgb(20,40,28,0.06)]",
+    border: "border-[#DCE4DE]",
+    text: "text-[#16241B]",
+    textMuted: "text-[#5C6F63]",
+    accent: "bg-[#1F3A2B]",
+    accentText: "text-[#FFFFFF]",
+    accentSoft: "bg-[#E4ECE6]",
+    bubbleOwn: "bg-[#1F3A2B]",
+    bubbleOwnText: "text-[#FFFFFF]",
+    bubbleOther: "bg-[#FFFFFF] border border-[#DCE4DE]",
+    bubbleOtherText: "text-[#16241B]",
+    inputBg: "bg-[#E8EFEA]",
+    hoverBg: "hover:bg-[#E8EFEA]",
+    activeBg: "bg-[#DCE6DF]",
+    ambientGlow:
+      "radial-gradient(circle at 20% 15%, rgba(187, 210, 195, 0.4), transparent 55%), radial-gradient(circle at 80% 85%, rgba(212, 226, 216, 0.5), transparent 55%)",
   },
 };
 
-function resolveByClock(): ResolvedTheme {
+function getTimeBasedTheme(): ThemeId {
   const hour = new Date().getHours();
-  return hour >= 6 && hour < 19 ? "minimal" : "night";
+  return hour >= 6 && hour < 18 ? "white-grey" : "night-obsidian";
 }
 
 interface ThemeContextValue {
+  themeId: ThemeId;
   mode: ThemeMode;
-  resolved: ResolvedTheme;
   palette: ThemePalette;
-  timePeriodLabel: string;
-  setMode: (next: ThemeMode) => void;
+  setTheme: (id: ThemeId) => void;
+  setAutoMode: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [mode, setModeState] = useState<ThemeMode>("auto");
-  const [clockTheme, setClockTheme] = useState<ResolvedTheme>("minimal");
+  const [mode, setMode] = useState<ThemeMode>("auto");
+  const [themeId, setThemeId] = useState<ThemeId>("white-grey");
 
   useEffect(() => {
-    const saved = localStorage.getItem("connecta-theme-mode") as ThemeMode | null;
-    if (saved && ["auto", "minimal", "night", "midnight", "emerald"].includes(saved)) {
-      setModeState(saved);
+    const savedMode = localStorage.getItem("connecta_theme_mode") as ThemeMode | null;
+    const savedId = localStorage.getItem("connecta_theme_id") as ThemeId | null;
+
+    if (savedMode === "manual" && savedId && THEMES[savedId]) {
+      setMode("manual");
+      setThemeId(savedId);
+    } else {
+      setMode("auto");
+      setThemeId(getTimeBasedTheme());
     }
-    setClockTheme(resolveByClock());
-
-    const timer = setInterval(() => {
-      setClockTheme(resolveByClock());
-    }, 60_000);
-
-    return () => clearInterval(timer);
   }, []);
 
-  const setMode = (next: ThemeMode) => {
-    setModeState(next);
-    localStorage.setItem("connecta-theme-mode", next);
+  useEffect(() => {
+    if (mode !== "auto") return;
+    setThemeId(getTimeBasedTheme());
+    const interval = setInterval(() => {
+      setThemeId(getTimeBasedTheme());
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, [mode]);
+
+  const setTheme = (id: ThemeId) => {
+    setMode("manual");
+    setThemeId(id);
+    localStorage.setItem("connecta_theme_mode", "manual");
+    localStorage.setItem("connecta_theme_id", id);
   };
 
-  const resolved: ResolvedTheme = mode === "auto" ? clockTheme : mode;
-  const palette = PALETTES[resolved];
-
-  const timePeriodLabel = useMemo(() => {
-    const h = new Date().getHours();
-    if (h >= 5 && h < 12) return "Morning";
-    if (h >= 12 && h < 17) return "Afternoon";
-    if (h >= 17 && h < 20) return "Evening";
-    return "Night";
-  }, [clockTheme]);
+  const setAutoMode = () => {
+    setMode("auto");
+    const autoId = getTimeBasedTheme();
+    setThemeId(autoId);
+    localStorage.setItem("connecta_theme_mode", "auto");
+  };
 
   return (
-    <ThemeContext.Provider value={{ mode, resolved, palette, timePeriodLabel, setMode }}>
+    <ThemeContext.Provider
+      value={{
+        themeId,
+        mode,
+        palette: THEMES[themeId],
+        setTheme,
+        setAutoMode,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );
@@ -162,6 +200,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
 export function useTheme() {
   const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error("useTheme must be used inside ThemeProvider");
+  if (!ctx) throw new Error("useTheme must be used within ThemeProvider");
   return ctx;
 }
