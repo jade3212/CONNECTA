@@ -8,7 +8,7 @@ import AuthView from "@/components/AuthView";
 import Sidebar from "@/components/Sidebar";
 import ChatWindow from "@/components/ChatWindow";
 import RightPanel from "@/components/RightPanel";
-import { ConnectQrAndIdModal, NewGroupModal } from "@/components/Modals";
+import { ConnectQrAndIdModal, NewGroupModal } from "@/components/modals";
 
 export default function HomePage() {
   const { user, profile, loading } = useAuth();
