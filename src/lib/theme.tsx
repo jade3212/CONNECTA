@@ -23,6 +23,9 @@ export interface ThemePalette {
   accentSoft: string;
   bubbleSelf: string;
   bubblePeer: string;
+  cardElevated: string;
+  glassHeader: string;
+  ambientGlow: string;
 }
 
 export const PALETTES: Record<ResolvedTheme, ThemePalette> = {
@@ -44,6 +47,10 @@ export const PALETTES: Record<ResolvedTheme, ThemePalette> = {
     accentSoft: "bg-zinc-100 text-zinc-900",
     bubbleSelf: "bg-zinc-900 text-white",
     bubblePeer: "bg-zinc-100 text-zinc-900 border border-zinc-200/80",
+    cardElevated: "bg-white shadow-[0_8px_30px_-12px_rgba(0,0,0,0.12)]",
+    glassHeader: "bg-white/85 backdrop-blur-md",
+    ambientGlow:
+      "radial-gradient(60rem 40rem at 10% -10%, rgba(124,92,252,0.10), transparent 60%), radial-gradient(50rem 34rem at 110% 0%, rgba(56,189,248,0.08), transparent 55%)",
   },
   night: {
     id: "night",
@@ -63,6 +70,10 @@ export const PALETTES: Record<ResolvedTheme, ThemePalette> = {
     accentSoft: "bg-zinc-800 text-zinc-100",
     bubbleSelf: "bg-zinc-100 text-zinc-900",
     bubblePeer: "bg-zinc-800/90 text-zinc-100 border border-zinc-700/70",
+    cardElevated: "bg-[#18181b] shadow-[0_8px_30px_-12px_rgba(0,0,0,0.7)]",
+    glassHeader: "bg-[#111114]/85 backdrop-blur-md",
+    ambientGlow:
+      "radial-gradient(60rem 40rem at 10% -10%, rgba(124,92,252,0.16), transparent 60%), radial-gradient(50rem 34rem at 110% 0%, rgba(56,189,248,0.10), transparent 55%)",
   },
   midnight: {
     id: "midnight",
@@ -82,6 +93,10 @@ export const PALETTES: Record<ResolvedTheme, ThemePalette> = {
     accentSoft: "bg-sky-950 text-sky-200",
     bubbleSelf: "bg-sky-600 text-white",
     bubblePeer: "bg-slate-800 text-slate-100",
+    cardElevated: "bg-[#111d33] shadow-[0_8px_30px_-12px_rgba(0,0,0,0.75)]",
+    glassHeader: "bg-[#0b1322]/85 backdrop-blur-md",
+    ambientGlow:
+      "radial-gradient(60rem 40rem at 10% -10%, rgba(56,189,248,0.18), transparent 60%), radial-gradient(50rem 34rem at 110% 0%, rgba(124,92,252,0.12), transparent 55%)",
   },
   emerald: {
     id: "emerald",
@@ -101,6 +116,10 @@ export const PALETTES: Record<ResolvedTheme, ThemePalette> = {
     accentSoft: "bg-emerald-950 text-emerald-200",
     bubbleSelf: "bg-emerald-600 text-white",
     bubblePeer: "bg-emerald-950/90 text-emerald-50",
+    cardElevated: "bg-[#122822] shadow-[0_8px_30px_-12px_rgba(0,0,0,0.75)]",
+    glassHeader: "bg-[#0c1a16]/85 backdrop-blur-md",
+    ambientGlow:
+      "radial-gradient(60rem 40rem at 10% -10%, rgba(16,185,129,0.16), transparent 60%), radial-gradient(50rem 34rem at 110% 0%, rgba(56,189,248,0.08), transparent 55%)",
   },
 };
 

@@ -368,6 +368,90 @@ with check (
   )
 );
 
+-- 5. User relations (restrict / block) used by RightPanel controls
+--    Columns (blocker_id, target_id, mode) match src/lib/chat.tsx.
+create table if not exists public.user_blocks (
+  blocker_id uuid not null references public.users(id) on delete cascade,
+  target_id uuid not null references public.users(id) on delete cascade,
+  mode text not null check (mode in ('restricted', 'blocked')),
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, target_id)
+);
+
+alter table public.user_blocks enable row level security;
+
+drop policy if exists "Users read own relations" on public.user_blocks;
+create policy "Users read own relations"
+on public.user_blocks for select to authenticated
+using (blocker_id = auth.uid());
+
+drop policy if exists "Users manage own relations" on public.user_blocks;
+create policy "Users manage own relations"
+on public.user_blocks for all to authenticated
+using (blocker_id = auth.uid())
+with check (blocker_id = auth.uid());
+
+-- Remove self (or another member) from a conversation; deletes the conversation
+-- when nobody is left. Signature matches rpc("remove_from_conversation", { conv_id }).
+create or replace function public.remove_from_conversation(conv_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  current_uid uuid := auth.uid();
+  remaining int;
+begin
+  if current_uid is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  delete from public.conversation_members
+  where conversation_id = conv_id and user_id = current_uid;
+
+  select count(*) into remaining
+  from public.conversation_members
+  where conversation_id = conv_id;
+
+  if remaining = 0 then
+    delete from public.conversations where id = conv_id;
+  end if;
+end;
+$$;
+
+grant execute on function public.remove_from_conversation(uuid) to authenticated;
+
+-- Storage buckets for avatars and chat attachments (public read)
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true), ('attachments', 'attachments', true)
+on conflict (id) do nothing;
+
+drop policy if exists "Public read avatars" on storage.objects;
+create policy "Public read avatars"
+on storage.objects for select to public
+using (bucket_id = 'avatars');
+
+drop policy if exists "Auth write own avatar" on storage.objects;
+create policy "Auth write own avatar"
+on storage.objects for insert to authenticated
+with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "Auth update own avatar" on storage.objects;
+create policy "Auth update own avatar"
+on storage.objects for update to authenticated
+using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "Public read attachments" on storage.objects;
+create policy "Public read attachments"
+on storage.objects for select to public
+using (bucket_id = 'attachments');
+
+drop policy if exists "Auth write attachments" on storage.objects;
+create policy "Auth write attachments"
+on storage.objects for insert to authenticated
+with check (bucket_id = 'attachments');
+
 -- Enable Realtime
 do $$
 begin
@@ -378,5 +462,11 @@ end $$;
 do $$
 begin
   alter publication supabase_realtime add table public.conversations;
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.users;
 exception when duplicate_object then null;
 end $$;

@@ -63,11 +63,11 @@ export default function AuthView() {
 
   return (
     <div
-      className={`min-h-screen w-full flex items-center justify-center p-4 sm:p-6 ${p.bg}${p.text} transition-colors duration-300`}
+      className={`min-h-screen w-full flex items-center justify-center p-4 sm:p-6 ${p.bg} ${p.text} transition-colors duration-300`}
       style={{ backgroundImage: p.ambientGlow }}
     >
       <div
-        className={`w-full max-w-md rounded-3xl border ${p.border}${p.cardElevated} p-6 sm:p-8 space-y-6`}
+        className={`w-full max-w-md rounded-3xl border ${p.border} ${p.cardElevated} p-6 sm:p-8 space-y-6`}
       >
         {/* Header */}
         <div className="text-center space-y-2">
@@ -103,7 +103,7 @@ export default function AuthView() {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Your name"
-                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border ${p.border} ${p.inputBg}${p.inputText} text-sm outline-none transition`}
+                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border ${p.border} ${p.inputBg} ${p.inputText} text-sm outline-none transition`}
                 />
               </div>
             </div>
@@ -125,7 +125,7 @@ export default function AuthView() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border ${p.border} ${p.inputBg}${p.inputText} text-sm outline-none transition`}
+                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border ${p.border} ${p.inputBg} ${p.inputText} text-sm outline-none transition`}
                 />
               </div>
             </div>
@@ -139,7 +139,7 @@ export default function AuthView() {
             <button
               type="submit"
               disabled={busy}
-              className={`w-full py-3 rounded-xl ${p.accent}${p.accentHover} disabled:opacity-50 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition cursor-pointer`}
+              className={`w-full py-3 rounded-xl ${p.accent} ${p.accentHover} disabled:opacity-50 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition cursor-pointer`}
             >
               {busy ? <Loader2 size={15} className="animate-spin" /> : null}
               <span>{busy ? "Sending Code..." : "Send Verification Code"}</span>
@@ -147,7 +147,7 @@ export default function AuthView() {
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} className="space-y-4">
-            <div className={`rounded-2xl border ${p.border}${p.subPanel} px-3.5 py-2.5 text-xs flex items-center justify-between gap-2`}>
+            <div className={`rounded-2xl border ${p.border} ${p.subPanel} px-3.5 py-2.5 text-xs flex items-center justify-between gap-2`}>
               <span className="truncate font-medium">{email}</span>
               <button
                 type="button"
@@ -180,7 +180,7 @@ export default function AuthView() {
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   placeholder="123456"
-                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border ${p.border} ${p.inputBg}${p.inputText} text-sm font-mono tracking-widest outline-none transition`}
+                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border ${p.border} ${p.inputBg} ${p.inputText} text-sm font-mono tracking-widest outline-none transition`}
                 />
               </div>
             </div>
@@ -200,7 +200,7 @@ export default function AuthView() {
             <button
               type="submit"
               disabled={busy}
-              className={`w-full py-3 rounded-xl ${p.accent}${p.accentHover} disabled:opacity-50 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition cursor-pointer`}
+              className={`w-full py-3 rounded-xl ${p.accent} ${p.accentHover} disabled:opacity-50 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition cursor-pointer`}
             >
               {busy ? <Loader2 size={15} className="animate-spin" /> : null}
               <span>{busy ? "Verifying..." : "Verify & Enter CONNECTA"}</span>
